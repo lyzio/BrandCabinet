@@ -51,7 +51,10 @@ test('a search result can be added to a theme', async () => {
   try {
     await post('/admin/grupper', { name: 'G' });
     await post('/admin/grupper/1/teman', { name: 'T' });
-    assert.match(await (await fetch(`${url}/admin/tema/T-0001/fontsok?q=sans`)).text(), /Open Sans/);
+    const page = await (await fetch(`${url}/admin/tema/T-0001/fontsok?q=sans`)).text();
+    assert.match(page, /Open Sans/);
+    assert.match(page, /@font-face\{font-family:'preview-1';src:url\("https:\/\/cdn\.jsdelivr\.net/);
+    assert.match(page, /class="specimen"/);
     await post('/admin/tema/T-0001/fontsok', { role: 'body', name: 'Open Sans', url: 'https://example.com/a.woff2' });
     await post('/admin/tema/T-0001/fontsok', { role: '', label: 'Kod', name: 'Mono', url: '' });
     const theme = await (await fetch(`${url}/api/teman/T-0001`)).json();

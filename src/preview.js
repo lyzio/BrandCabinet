@@ -14,24 +14,43 @@ export const verdict = (value) => {
   return 'Svårläst';
 };
 
-// Loads the theme's fonts where the link allows it; otherwise a locally installed font is used.
-function fontLoading(fonts) {
+const CDN = 'https://cdn.jsdelivr.net/fontsource/fonts';
+
+const face = (alias, url, weight = '') =>
+  `@font-face{font-family:'${alias}';src:url("${url}");font-display:swap${weight && `;font-weight:${weight}`}}`;
+
+// How a font link can be shown in the browser. null when the link gives nothing to load.
+function loader(alias, { name, url }) {
+  // A Fontsource page or download link names the font: use its files for showing it.
+  const id = /^https:\/\/(?:www\.)?fontsource\.org\/fonts\/([a-z0-9-]+)/.exec(url)?.[1]
+    ?? /^https:\/\/api\.fontsource\.org\/v1\/(?:download|fonts)\/([a-z0-9-]+)/.exec(url)?.[1];
+  if (id) {
+    const file = (weight) => `${CDN}/${id}@latest/latin-${weight}-normal.woff2`;
+    return { faces: face(alias, file(400), 400) + face(alias, file(700), 700), family: alias };
+  }
+  // "<" cannot occur in the URL: normalization percent-encodes it.
+  if (/\.(woff2?|ttf|otf)(\?.*)?$/i.test(url)) return { faces: face(alias, url), family: alias };
+  const slug = /^https:\/\/(?:www\.)?fontshare\.com\/fonts\/([a-z0-9-]+)/.exec(url)?.[1];
+  const sheet = slug ? `https://api.fontshare.com/v2/css?f[]=${slug}@400,700&display=swap`
+    : url.startsWith('https://api.fontshare.com/') ? url : null;
+  return sheet ? { sheet, family: family(name) } : null;
+}
+
+// Everything the page needs to show the theme's fonts, and the font stack for each of them.
+export function fontLoading(fonts) {
   let faces = '';
   let sheets = '';
   const stacks = {};
-  for (const font of fonts.filter((f) => f.role)) {
-    const alias = `preview-${font.role}`;
-    let first = '';
-    if (/\.(woff2?|ttf|otf)(\?.*)?$/i.test(font.url)) {
-      faces += `@font-face{font-family:'${alias}';src:url("${font.url}");font-display:swap}`;
-      first = `'${alias}',`;
-    } else if (font.url.startsWith('https://api.fontshare.com/')) {
-      sheets += `<link rel="stylesheet" href="${esc(font.url)}">`;
-    }
-    stacks[font.role] = `${first}'${family(font.name)}',system-ui,sans-serif`;
+  const shown = new Map();
+  for (const font of fonts) {
+    const found = loader(`preview-${font.id}`, font);
+    if (found?.faces) faces += found.faces;
+    if (found?.sheet) sheets += `<link rel="stylesheet" href="${esc(found.sheet)}">`;
+    const stack = `${found ? `'${found.family}',` : ''}'${family(font.name)}',system-ui,sans-serif`;
+    if (found) shown.set(font.id, stack);
+    if (font.role) stacks[font.role] = stack;
   }
-  // "<" cannot occur: URL normalization percent-encodes it.
-  return { head: `${sheets}${faces ? `<style>${faces}</style>` : ''}`, stacks };
+  return { head: `${sheets}${faces ? `<style>${faces}</style>` : ''}`, stacks, shown };
 }
 
 export function preview(theme, colors, fonts) {
@@ -40,10 +59,10 @@ export function preview(theme, colors, fonts) {
     return `<section><h2>Förhandsvisning</h2>
       <p class="muted">Lägg in färgerna Bakgrund och Text för att se en förhandsvisning.</p></section>`;
   }
-  const { head, stacks } = fontLoading(fonts);
+  const { stacks } = fontLoading(fonts);
   const font = (role) => esc(stacks[role] ?? 'system-ui,sans-serif');
   const own = colors.filter((c) => !c.role);
-  return `<section><h2>Förhandsvisning</h2>${head}
+  return `<section><h2>Förhandsvisning</h2>
     <div class="mock" style="background:${by.background};color:${by.text};font-family:${font('body')}">
       <h3 style="font-family:${font('heading')}">Rubriken ser ut så här</h3>
       <p>Brödtexten visar hur en vanlig mening läses mot bakgrunden. Åäö ÅÄÖ 0123456789.
