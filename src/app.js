@@ -6,6 +6,7 @@ import { adminGuard } from './auth.js';
 import { createFontSearch } from './fontsearch.js';
 import { FONT_ROLES } from './fonts.js';
 import { parseTheme } from './importer.js';
+import { readabilityOf } from './readability.js';
 import * as views from './views.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
@@ -54,7 +55,9 @@ export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch =
       group: store.getGroup(theme.groupId).name,
       usageRule: theme.usageRule,
       scaleMode: theme.scaleMode,
-      colors: colors.map(({ role, label, hex }) => ({ role, label, hex, scale: scale(hex, theme.scaleMode) })),
+      colors: colors.map(({ role, label, hex }) => ({
+        role, label, hex, readability: readabilityOf({ role, hex }, colors), scale: scale(hex, theme.scaleMode),
+      })),
       fonts: fonts.map(({ role, label, name, url }) => ({ role, label, name, url })),
       icons: icons.map(({ name, url }) => ({ name, url })),
     };

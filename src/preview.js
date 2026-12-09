@@ -1,5 +1,6 @@
 // Mock preview of a theme and a WCAG readability check.
 import { contrast, scale } from './color.js';
+import { textOn } from './readability.js';
 
 const esc = (value) => String(value).replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,7 +74,7 @@ export function preview(theme, colors, fonts) {
         aenean quam, in scelerisque sem at dolor. Maecenas mattis, sed convallis tristique sem. Proin ut ligula
         vel nunc egestas porttitor, morbi lectus risus iaculis vel suscipit quis luctus non massa.</p>
       <div class="row">
-        ${by.primary ? `<span class="mockbutton" style="background:${by.primary};color:${by.background}">Primär knapp</span>` : ''}
+        ${by.primary ? `<span class="mockbutton" style="background:${by.primary};color:${textOn(by.primary, colors).hex}">Primär knapp</span>` : ''}
         ${by.secondary ? `<span class="mockbutton" style="border:2px solid ${by.secondary};color:${by.secondary}">Sekundär knapp</span>` : ''}
         ${by.secondaryAccent ? `<span style="color:${by.secondaryAccent}">Detalj i sekundär accent</span>` : ''}
       </div>

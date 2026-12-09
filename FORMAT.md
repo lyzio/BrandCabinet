@@ -39,5 +39,13 @@ Ett tema skrivs som JSON, på samma sätt som `/api/teman/T-0001`. Läs in det u
 | `icons[]` | `name` och `url` |
 | `label` | Obligatoriskt när `role` är `null` |
 
-Fälten `id`, `group` och `scale` från exporten ignoreras vid import.
+Fälten `id`, `group`, `scale` och `readability` från exporten ignoreras vid import.
+
+## Läsbarhet i exporten
+
+Varje färg i JSON har uträknade WCAG-värden för grundfärgen (inte för skalans nyanser):
+
+- `asTextOnBackground`: färgen som text mot temats bakgrund.
+- `asSurface`: färgen som yta, med den av temats text- och bakgrundsfärg som syns bäst (`textColor`).
+- `rating`: `AAA` (minst 7:1), `AA` (minst 4,5:1), `AA-large` (minst 3:1, bara stor text) eller `fail`.
 Instruktionen att ge en LLM finns på sajten under `/format`.
