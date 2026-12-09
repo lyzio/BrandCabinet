@@ -1,0 +1,11 @@
+# With Authelia in front of /admin: set ADMIN_AUTH=proxy in .env.
+# Change brand.example.com to your address, 3000 if you changed HOST_PORT,
+# and 127.0.0.1:9091 to where your Authelia listens.
+brand.example.com {
+	@admin path /admin /admin/*
+	forward_auth @admin 127.0.0.1:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+	}
+	reverse_proxy 127.0.0.1:3000
+}

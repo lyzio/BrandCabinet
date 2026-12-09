@@ -1,0 +1,5 @@
+# Without Authelia: set ADMIN_PASSWORD in .env.
+# Change brand.example.com to your address, and 3000 if you changed HOST_PORT.
+brand.example.com {
+	reverse_proxy 127.0.0.1:3000
+}

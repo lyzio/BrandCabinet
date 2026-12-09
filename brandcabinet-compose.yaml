@@ -1,0 +1,18 @@
+# Settings are read from .env (copy example.env).
+x-podman:
+  in_pod: false
+
+services:
+  brandcabinet:
+    image: ghcr.io/lyzio/brandcabinet:latest
+    container_name: brandcabinet
+    restart: unless-stopped
+    userns_mode: "${USERNS_MODE:-}"
+    env_file: .env
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3000}:3000"
+    volumes:
+      - ${DATA_PATH:-brandcabinet-data}:/data
+
+volumes:
+  brandcabinet-data:
