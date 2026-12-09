@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contrast, normalizeHex, scale, suggest } from '../src/color.js';
+import { cmyk, contrast, normalizeHex, rgb, scale, suggest } from '../src/color.js';
 import { openDb } from '../src/db.js';
 import { createStore } from '../src/store.js';
 
@@ -56,4 +56,11 @@ test('suggestions have readable contrast on light and dark backgrounds', () => {
     }
   }
   assert.equal(contrast('#000000', '#FFFFFF'), 21);
+});
+
+test('RGB and CMYK values of a color', () => {
+  assert.deepEqual(rgb('#A3195B'), [163, 25, 91]);
+  assert.deepEqual(cmyk('#A3195B'), [0, 85, 44, 36]);
+  assert.deepEqual(cmyk('#000000'), [0, 0, 0, 100]);
+  assert.deepEqual(cmyk('#FFFFFF'), [0, 0, 0, 0]);
 });

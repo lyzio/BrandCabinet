@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { InputError, normalizeHex, ROLES, scale, suggest } from './color.js';
 import { createStore } from './store.js';
 import { adminGuard } from './auth.js';
+import { createFontSearch } from './fontsearch.js';
+import { FONT_ROLES } from './fonts.js';
+import { parseTheme } from './importer.js';
 import * as views from './views.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 
-export function createApp(db, { adminPassword = '', adminAuth = '' } = {}) {
+export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch = createFontSearch() } = {}) {
   const app = express();
   app.set('case sensitive routing', true);
   app.set('trust proxy', 1); // one reverse proxy in front: use the visitor's address from it
@@ -38,6 +41,7 @@ export function createApp(db, { adminPassword = '', adminAuth = '' } = {}) {
   };
 
   app.get('/', (req, res) => res.send(views.homePage(groupsWithThemes())));
+  app.get('/format', (req, res) => res.send(views.formatPage()));
   app.get('/tema/:id', withTheme((req, res, theme, group) => res.send(views.themePage(theme, group, contentOf(theme.id)))));
 
   // Open, read-only JSON for Claude and other readers.
@@ -76,6 +80,29 @@ export function createApp(db, { adminPassword = '', adminAuth = '' } = {}) {
   });
 
   admin.get('/', (req, res) => res.send(views.adminPage(groupsWithThemes())));
+
+  admin.get('/importera', (req, res) => res.send(views.importPage(groupsWithThemes())));
+  admin.post('/importera', (req, res) => {
+    const form = { text: String(req.body.text ?? ''), target: String(req.body.target ?? '') };
+    const again = (error) => res.status(400).send(views.importPage(groupsWithThemes(), { ...form, error }));
+    let data;
+    try {
+      data = parseTheme(form.text);
+    } catch (error) {
+      if (error instanceof InputError) return again(error.message);
+      throw error;
+    }
+    const [kind, id] = form.target.split(':');
+    if (kind === 'group' && store.getGroup(Number(id))) {
+      return res.redirect(303, `/admin/tema/${store.importTheme(data, { groupId: Number(id) })}`);
+    }
+    const theme = kind === 'theme' && store.getTheme(id);
+    if (!theme) return again('Välj var temat ska läggas');
+    // Replacing is destructive, so it takes a second, explicit step.
+    if (req.body.confirm !== 'yes') return res.send(views.confirmReplacePage(theme, data, form));
+    store.importTheme(data, { replaceId: theme.id });
+    return res.redirect(303, `/admin/tema/${theme.id}`);
+  });
   admin.post('/grupper', (req, res) => {
     store.createGroup(req.body.name);
     res.redirect(303, '/admin');
@@ -139,6 +166,19 @@ export function createApp(db, { adminPassword = '', adminAuth = '' } = {}) {
   }));
   admin.post('/tema/:id/fonter', withTheme((req, res, theme) => {
     store.saveFixedFonts(theme.id, req.body);
+    back(res, theme);
+  }));
+  admin.get('/tema/:id/fontsok', withTheme(async (req, res, theme) => {
+    const query = String(req.query.q ?? '');
+    const includeGoogle = req.query.google === '1';
+    const found = await fontSearch(query, { includeGoogle });
+    res.send(views.fontSearchPage(theme, { query, includeGoogle, ...found }));
+  }));
+  // Adds a search result to the theme: as heading, body text or a font with its own label.
+  admin.post('/tema/:id/fontsok', withTheme((req, res, theme) => {
+    const role = String(req.body.role ?? '');
+    if (Object.hasOwn(FONT_ROLES, role)) store.setFixedFont(theme.id, role, req.body);
+    else store.addOwnFont(theme.id, req.body);
     back(res, theme);
   }));
   admin.post('/tema/:id/egna-fonter', withTheme((req, res, theme) => {

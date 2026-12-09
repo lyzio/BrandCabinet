@@ -97,6 +97,12 @@ export function createStore(db) {
       }
     }),
 
+    setFixedFont(id, role, { name, url }) {
+      db.prepare(`INSERT INTO fonts (theme_id, role, label, name, url) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (theme_id, role) DO UPDATE SET name = excluded.name, url = excluded.url`)
+        .run(themeNumber(id), role, FONT_ROLES[role], required(name), normalizeUrl(url));
+    },
+
     addOwnFont(id, { label, name, url }) {
       db.prepare('INSERT INTO fonts (theme_id, label, name, url) VALUES (?, ?, ?, ?)')
         .run(themeNumber(id), required(label), required(name), normalizeUrl(url));
@@ -134,6 +140,30 @@ export function createStore(db) {
     deleteIcon(id, iconId) {
       db.prepare('DELETE FROM icons WHERE id = ? AND theme_id = ?').run(iconId, themeNumber(id));
     },
+
+    // Creates a theme from an imported one, or replaces the content of an existing theme (same ID).
+    importTheme: db.transaction((data, { groupId, replaceId }) => {
+      let theme = themeNumber(replaceId);
+      if (replaceId) {
+        db.prepare('UPDATE themes SET name = ?, description = ? WHERE id = ?')
+          .run(data.name, data.description, theme);
+        for (const table of ['colors', 'fonts', 'icons']) {
+          db.prepare(`DELETE FROM ${table} WHERE theme_id = ?`).run(theme);
+        }
+      } else {
+        theme = db.prepare('INSERT INTO themes (group_id, name, description) VALUES (?, ?, ?)')
+          .run(groupId, data.name, data.description).lastInsertRowid;
+      }
+      db.prepare('UPDATE themes SET scale_mode = ?, usage_rule = ? WHERE id = ?')
+        .run(data.scaleMode, data.usageRule, theme);
+      const color = db.prepare('INSERT INTO colors (theme_id, role, label, hex) VALUES (?, ?, ?, ?)');
+      for (const c of data.colors) color.run(theme, c.role, c.label, c.hex);
+      const font = db.prepare('INSERT INTO fonts (theme_id, role, label, name, url) VALUES (?, ?, ?, ?, ?)');
+      for (const f of data.fonts) font.run(theme, f.role, f.label, f.name, f.url);
+      const icon = db.prepare('INSERT INTO icons (theme_id, name, url) VALUES (?, ?, ?)');
+      for (const i of data.icons) icon.run(theme, i.name, i.url);
+      return themeId(theme);
+    }),
 
     addOwnColor(id, { label, hex }) {
       db.prepare('INSERT INTO colors (theme_id, label, hex) VALUES (?, ?, ?)')
