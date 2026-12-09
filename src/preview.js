@@ -65,8 +65,13 @@ export function preview(theme, colors, fonts) {
   return `<section><h2>Förhandsvisning</h2>
     <div class="mock" style="background:${by.background};color:${by.text};font-family:${font('body')}">
       <h3 style="font-family:${font('heading')}">Rubriken ser ut så här</h3>
-      <p>Brödtexten visar hur en vanlig mening läses mot bakgrunden. Åäö ÅÄÖ 0123456789.
-        ${by.primaryAccent ? `<a style="color:${by.primaryAccent}">En länk i primär accent</a>.` : ''}</p>
+      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer nec odio, praesent libero.
+        Sed cursus ante dapibus diam, sed nisi. Nulla quis sem at nibh elementum imperdiet, duis sagittis ipsum.
+        ${by.primaryAccent ? `<a style="color:${by.primaryAccent}">Fusce nec tellus sed augue</a>.` : ''}</p>
+      <h4 style="font-family:${font('heading')}">Underrubriken ser ut så här</h4>
+      <p>Curabitur sodales ligula in libero. Sed dignissim lacinia nunc, curabitur tortor. Pellentesque nibh,
+        aenean quam, in scelerisque sem at dolor. Maecenas mattis, sed convallis tristique sem. Proin ut ligula
+        vel nunc egestas porttitor, morbi lectus risus iaculis vel suscipit quis luctus non massa.</p>
       <div class="row">
         ${by.primary ? `<span class="mockbutton" style="background:${by.primary};color:${by.background}">Primär knapp</span>` : ''}
         ${by.secondary ? `<span class="mockbutton" style="border:2px solid ${by.secondary};color:${by.secondary}">Sekundär knapp</span>` : ''}
