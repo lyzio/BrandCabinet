@@ -105,3 +105,15 @@ export function suggest(primary, dark = false) {
   const turnedColors = Object.entries(HUE_TURNS).map(([role, degrees]) => [role, turned(degrees)]);
   return { ...Object.fromEntries(turnedColors), background, text };
 }
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+export const rgb = (hex) => channels(hex);
+
+// The plain formula, without a print colour profile: a guide, not a proof.
+export function cmyk(hex) {
+  const [r, g, b] = channels(hex).map((c) => c / 255);
+  const k = 1 - Math.max(r, g, b);
+  if (k === 1) return [0, 0, 0, 100];
+  return [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - b - k) / (1 - k), k].map((v) => Math.round(v * 100));
+}

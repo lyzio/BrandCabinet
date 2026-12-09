@@ -3,6 +3,10 @@
 En liten brandbook: teman med färger, fonter, ikonlänkar och användningsregler.
 Claude läser temana som JSON på `/api/teman` och `/api/teman/T-0001`.
 
+Varje tema har en förhandsvisning med läsbarhetskontroll (WCAG), kan läsas in från text
+(se [FORMAT.md](FORMAT.md)) och har fontsökning mot Fontshare och Fontsource. Sökningen och
+förhandsvisningen hämtar fonter från externa tjänster.
+
 ## Installera (podman och Caddy)
 
 1. Hämta `brandcabinet-compose.yaml`, `example.env` och en av filerna i `caddy/`.
