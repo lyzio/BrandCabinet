@@ -2,7 +2,7 @@ import { cmyk, contrast, rgb, ROLES, SCALE_MODES, scale } from './color.js';
 
 import { FONT_ROLES } from './fonts.js';
 import { EXAMPLE, PROMPT } from './format.js';
-import { preview, readability } from './preview.js';
+import { fontLoading, preview, readability } from './preview.js';
 
 const esc = (value) => String(value).replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -98,10 +98,15 @@ const colorForms = (theme, colors, suggestion) => {
   <section><h2>Skalor</h2>${swatches(colors, theme.scaleMode)}</section>`;
 };
 
-const fontList = (fonts) => fonts.length
-  ? `<ul class="fontlist">${fonts.map((f) => `<li><span class="muted">${esc(f.label)}</span><strong>${esc(f.name)}</strong>
-      ${f.url ? `<a href="${esc(f.url)}" rel="noreferrer">${esc(f.url)}</a>` : '<span></span>'}</li>`).join('')}</ul>`
-  : '<p class="muted">Inga fonter än.</p>';
+const fontList = (fonts) => {
+  if (!fonts.length) return '<p class="muted">Inga fonter än.</p>';
+  const { head, shown } = fontLoading(fonts);
+  return `${head}<ul class="fontlist">${fonts.map((f) => `<li><span class="muted">${esc(f.label)}</span><strong>${esc(f.name)}</strong>
+      ${f.url ? `<a href="${esc(f.url)}" rel="noreferrer">${esc(f.url)}</a>` : '<span></span>'}
+      ${shown.has(f.id)
+    ? `<p class="specimen" style="font-family:${esc(shown.get(f.id))}">Aa Bb Cc Åå Ää Öö 0123456789<br>Flygande bäckasiner söka hwila på mjuka tuvor.</p>`
+    : '<p class="specimen muted">Kan inte visa fonten utifrån den här länken.</p>'}</li>`).join('')}</ul>`;
+};
 
 const nameAndUrl = (nameField, urlField, font = {}) => `
   <label>Fontnamn<input name="${nameField}" value="${esc(font.name ?? '')}"></label>
@@ -232,8 +237,9 @@ export const confirmReplacePage = (theme, data, { text, target }) => layout('Ers
 
 export const fontSearchPage = (theme, { query, includeGoogle, results, failed, hidden, more }) => {
   const base = `/admin/tema/${theme.id}`;
+  const { head, shown } = fontLoading(results.map((f, id) => ({ ...f, id })));
   return layout('Sök font', `<p class="muted"><a href="${base}">Tillbaka till ${esc(theme.name)}</a></p>
-  <h1>Sök font</h1>
+  <h1>Sök font</h1>${head}
   <form class="row" method="get" action="${base}/fontsok">
     <label class="grow">Fontnamn, minst två tecken<input name="q" type="search" required minlength="2" value="${esc(query)}"></label>
     <label class="radio"><input type="checkbox" name="google" value="1"${includeGoogle ? ' checked' : ''}>Visa även Google-designade</label>
@@ -241,7 +247,8 @@ export const fontSearchPage = (theme, { query, includeGoogle, results, failed, h
   ${failed.map((name) => `<p class="error" role="alert">${name} svarade inte just nu.</p>`).join('')}
   ${hidden ? `<p class="muted">${hidden} Google-designade träffar är dolda.</p>` : ''}
   ${query && !results.length ? '<p>Inga träffar.</p>' : ''}
-  ${results.map((f) => `<div class="hit">
+  ${results.map((f, i) => `<div class="hit">${shown.has(i)
+    ? `<p class="specimen" style="font-family:${esc(shown.get(i))}">${esc(f.name)}: Aa Bb Åå Ää Öö 0123456789</p>` : ''}
     <p><strong>${esc(f.name)}</strong> <span class="muted">${f.source} · Designer: ${f.designers.length ? esc(f.designers.join(', ')) : 'okänd'}</span><br>
       <a href="${esc(f.url)}" rel="noreferrer">${esc(f.url)}</a></p>
     <form class="row" method="post" action="${base}/fontsok">
