@@ -1,7 +1,8 @@
 # BrandCabinet
 
-En liten brandbook: teman med färger, fonter, ikonlänkar och användningsregler.
+En liten brandbook: teman med färger, fonter, typografi, logotyper, ikonlänkar och användningsregler.
 Claude läser temana som JSON på `/api/teman` och `/api/teman/T-0001`.
+Ett tema kan också hämtas som CSS på `/api/teman/T-0001/css`.
 
 Varje tema har en förhandsvisning med läsbarhetskontroll (WCAG), kan läsas in från text
 (se [FORMAT.md](FORMAT.md)) och har fontsökning mot Fontshare och Fontsource. Sökningen och

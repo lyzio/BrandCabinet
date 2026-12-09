@@ -1,6 +1,7 @@
 import { InputError, normalizeHex, ROLES, SCALE_MODES } from './color.js';
 
-import { FONT_ROLES, normalizeUrl } from './fonts.js';
+import { FONT_ROLES, LOGO_KINDS, normalizeUrl } from './fonts.js';
+import { LEVELS, parseLevel } from './typography.js';
 
 const themeId = (n) => `T-${String(n).padStart(4, '0')}`;
 const themeNumber = (id) => Number(/^T-(\d+)$/.exec(id)?.[1] ?? 0);
@@ -21,14 +22,82 @@ function requiredUrl(value) {
   return url;
 }
 
+const logoValues = ({ kind, name, url, usageRule }) => {
+  if (!Object.hasOwn(LOGO_KINDS, kind)) throw new InputError('Välj logotyp eller favicon');
+  return [kind, required(name), requiredUrl(url), String(usageRule ?? '').replaceAll('\r\n', '\n').trim()];
+};
+
 export function createStore(db) {
+  const typographyOf = (id) => db
+    .prepare(`SELECT level, font, weight, size, line_height AS lineHeight, italic, uppercase, indent, color, hover
+      FROM typography WHERE theme_id = ?`)
+    .all(themeNumber(id))
+    .map((r) => ({ ...r, italic: Boolean(r.italic), uppercase: Boolean(r.uppercase) }));
+  const insertTypography = (theme, rows) => {
+    const insert = db.prepare(`INSERT INTO typography
+      (theme_id, level, font, weight, size, line_height, italic, uppercase, indent, color, hover)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const r of rows) {
+      insert.run(theme, r.level, r.font, r.weight, r.size, r.lineHeight,
+        Number(r.italic), Number(r.uppercase), r.indent, r.color, r.hover);
+    }
+  };
+  const logosOf = (id) => db
+    .prepare('SELECT id, kind, name, url, usage_rule AS usageRule FROM logos WHERE theme_id = ? ORDER BY id')
+    .all(themeNumber(id));
+  // Typography points at your own colors and fonts by heading, so a new heading has to follow along.
+  const renameReference = (theme, columns, from, to) => {
+    if (!from || from === to) return;
+    for (const column of columns) {
+      db.prepare(`UPDATE typography SET ${column} = ? WHERE theme_id = ? AND ${column} = ?`).run(to, theme, from);
+    }
+  };
   const colorsOf = (id) => db
     .prepare('SELECT id, role, label, hex FROM colors WHERE theme_id = ? ORDER BY id')
     .all(themeNumber(id));
   const getTheme = (id) =>
     toTheme(db.prepare('SELECT * FROM themes WHERE id = ?').get(themeNumber(id)));
 
-  return {
+  const store = {
+    typographyOf,
+    logosOf,
+
+    saveTypography: db.transaction((id, values) => {
+      const rows = Object.keys(LEVELS).map((level) => parseLevel(level, Object.fromEntries(
+        ['font', 'weight', 'size', 'lineHeight', 'italic', 'uppercase', 'indent', 'color', 'hover']
+          .map((field) => [field, values[`${level}_${field}`]]))));
+      db.prepare('DELETE FROM typography WHERE theme_id = ?').run(themeNumber(id));
+      insertTypography(themeNumber(id), rows);
+    }),
+
+    addLogo(id, values) {
+      db.prepare('INSERT INTO logos (theme_id, kind, name, url, usage_rule) VALUES (?, ?, ?, ?, ?)')
+        .run(themeNumber(id), ...logoValues(values));
+    },
+
+    updateLogo(id, logoId, values) {
+      db.prepare('UPDATE logos SET kind = ?, name = ?, url = ?, usage_rule = ? WHERE id = ? AND theme_id = ?')
+        .run(...logoValues(values), logoId, themeNumber(id));
+    },
+
+    deleteLogo(id, logoId) {
+      db.prepare('DELETE FROM logos WHERE id = ? AND theme_id = ?').run(logoId, themeNumber(id));
+    },
+
+    // A copy of everything in the theme, in the same group, with a new ID.
+    duplicateTheme(id, name) {
+      const theme = getTheme(id);
+      return store.importTheme({
+        ...theme,
+        name: required(name),
+        colors: colorsOf(id),
+        fonts: store.fontsOf(id),
+        icons: store.iconsOf(id),
+        logos: logosOf(id),
+        typography: typographyOf(id),
+      }, { groupId: theme.groupId });
+    },
+
     listGroups: () => db.prepare('SELECT id, name FROM groups ORDER BY name').all(),
 
     getGroup: (id) => db.prepare('SELECT id, name FROM groups WHERE id = ?').get(id),
@@ -109,8 +178,11 @@ export function createStore(db) {
     },
 
     updateOwnFont(id, fontId, { label, name, url }) {
+      const before = db.prepare('SELECT label FROM fonts WHERE id = ? AND theme_id = ? AND role IS NULL')
+        .get(fontId, themeNumber(id))?.label;
       db.prepare('UPDATE fonts SET label = ?, name = ?, url = ? WHERE id = ? AND theme_id = ? AND role IS NULL')
         .run(required(label), required(name), normalizeUrl(url), fontId, themeNumber(id));
+      renameReference(themeNumber(id), ['font'], before, required(label));
     },
 
     deleteOwnFont(id, fontId) {
@@ -147,7 +219,7 @@ export function createStore(db) {
       if (replaceId) {
         db.prepare('UPDATE themes SET name = ?, description = ? WHERE id = ?')
           .run(data.name, data.description, theme);
-        for (const table of ['colors', 'fonts', 'icons']) {
+        for (const table of ['colors', 'fonts', 'icons', 'logos', 'typography']) {
           db.prepare(`DELETE FROM ${table} WHERE theme_id = ?`).run(theme);
         }
       } else {
@@ -162,6 +234,9 @@ export function createStore(db) {
       for (const f of data.fonts) font.run(theme, f.role, f.label, f.name, f.url);
       const icon = db.prepare('INSERT INTO icons (theme_id, name, url) VALUES (?, ?, ?)');
       for (const i of data.icons) icon.run(theme, i.name, i.url);
+      const logo = db.prepare('INSERT INTO logos (theme_id, kind, name, url, usage_rule) VALUES (?, ?, ?, ?, ?)');
+      for (const l of data.logos ?? []) logo.run(theme, l.kind, l.name, l.url, l.usageRule);
+      insertTypography(theme, data.typography ?? []);
       return themeId(theme);
     }),
 
@@ -171,8 +246,11 @@ export function createStore(db) {
     },
 
     updateOwnColor(id, colorId, { label, hex }) {
+      const before = db.prepare('SELECT label FROM colors WHERE id = ? AND theme_id = ? AND role IS NULL')
+        .get(colorId, themeNumber(id))?.label;
       db.prepare('UPDATE colors SET label = ?, hex = ? WHERE id = ? AND theme_id = ? AND role IS NULL')
         .run(required(label), normalizeHex(hex), colorId, themeNumber(id));
+      renameReference(themeNumber(id), ['color', 'hover'], before, required(label));
     },
 
     deleteOwnColor(id, colorId) {
@@ -197,4 +275,5 @@ export function createStore(db) {
       db.prepare('DELETE FROM themes WHERE id = ?').run(themeNumber(id));
     },
   };
+  return store;
 }

@@ -1,6 +1,7 @@
 import { cmyk, contrast, rgb, ROLES, SCALE_MODES, scale } from './color.js';
 
-import { FONT_ROLES } from './fonts.js';
+import { FONT_ROLES, LOGO_KINDS } from './fonts.js';
+import { LEVELS, resolveTypography, WEIGHTS } from './typography.js';
 import { EXAMPLE, PROMPT } from './format.js';
 import { fontLoading, preview, readability } from './preview.js';
 
@@ -152,19 +153,72 @@ const iconForms = (theme, icons) => {
   <form class="row" method="post" action="${base}">${fields()}<button>Lägg till</button></form></section>`;
 };
 
+const logoList = (logos) => logos.length
+  ? `<ul class="fontlist">${logos.map((l) => `<li><span class="muted">${LOGO_KINDS[l.kind]}</span><strong>${esc(l.name)}</strong>
+      <a href="${esc(l.url)}" rel="noreferrer">${esc(l.url)}</a>
+      ${l.usageRule ? `<p class="rule logorule">${esc(l.usageRule)}</p>` : ''}</li>`).join('')}</ul>`
+  : '<p class="muted">Inga logotyper än.</p>';
+
+const logoForms = (theme, logos) => {
+  const base = `/admin/tema/${theme.id}/logotyper`;
+  const fields = (logo = {}) => `<label>Typ<select name="kind">${Object.entries(LOGO_KINDS).map(([value, label]) =>
+    `<option value="${value}"${logo.kind === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+    <label>Namn<input name="name" required value="${esc(logo.name ?? '')}"></label>
+    <label class="grow">Länk<input name="url" type="url" required value="${esc(logo.url ?? '')}" placeholder="https://"></label>
+    <label class="full">Användningsregel<input name="usageRule" value="${esc(logo.usageRule ?? '')}"></label>`;
+  return `<section><h2>Logotyper och favicon</h2>
+  ${logos.map((l) => `<form class="row block" method="post" action="${base}/${l.id}">${fields(l)}<button>Spara</button>
+    <button class="quiet" formaction="${base}/${l.id}/ta-bort" formnovalidate>Ta bort</button></form>`).join('')}
+  <form class="row block" method="post" action="${base}">${fields()}<button>Lägg till</button></form></section>`;
+};
+
+// One closed box per level, so only the level you work on takes up space.
+const typographyForm = (theme, colors, fonts, typography) => {
+  const options = (entries, selected) => entries.map(([value, label]) =>
+    `<option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  // Fixed roles can be chosen before they are filled in; your own entries by their heading.
+  const choices = (roles, items) => [...Object.entries(roles),
+    ...items.filter((i) => !i.role).map((i) => [i.label, i.label])];
+  const colorChoices = choices(ROLES, colors);
+  const fontChoices = choices(FONT_ROLES, fonts);
+  const number = (name, label, value, step, min, max) =>
+    `<label>${label}<input class="number" type="number" name="${name}" value="${value}" step="${step}" min="${min}" max="${max}"></label>`;
+  const check = (name, label, on) =>
+    `<label class="radio"><input type="checkbox" name="${name}"${on ? ' checked' : ''}>${label}</label>`;
+
+  return `<section><h2>Typografi</h2>
+  <form method="post" action="/admin/tema/${theme.id}/typografi">
+    ${resolveTypography(typography, colors).map((l) => `<details class="level"><summary>${LEVELS[l.level]}</summary>
+      <div class="row">
+        <label>Typsnitt<select name="${l.level}_font">${options(fontChoices, l.font)}</select></label>
+        <label>Vikt<select name="${l.level}_weight">${options(WEIGHTS.map((w) => [w, w]), l.weight)}</select></label>
+        ${number(`${l.level}_size`, 'Storlek (px)', l.size, 'any', 8, 200)}
+        ${number(`${l.level}_lineHeight`, 'Radhöjd', l.lineHeight, 'any', 0.8, 3)}
+        ${number(`${l.level}_indent`, 'Indrag (px)', l.indent, 'any', 0, 200)}
+        ${check(`${l.level}_italic`, 'Kursiv', l.italic)}
+        ${check(`${l.level}_uppercase`, 'Versaler', l.uppercase)}
+        <label>Färg<select name="${l.level}_color">${options(colorChoices, l.color)}</select></label>
+        <label>Hoverfärg<select name="${l.level}_hover">${options([['', 'Standard (accent)'], ...colorChoices],
+          typography.find((r) => r.level === l.level)?.hover ?? '')}</select></label>
+      </div></details>`).join('')}
+    <div class="row"><button>Spara typografi</button></div>
+  </form></section>`;
+};
+
 export const homePage = (groups) => layout('Teman', `<h1>Teman</h1>
   ${groups.length ? groups.map((g) => `<section><h2>${esc(g.name)}</h2>${themeList(g.themes, '/tema')}</section>`).join('')
     : '<p class="muted">Inget upplagt än. Börja i Admin.</p>'}`);
 
-export const themePage = (theme, group, { colors, fonts, icons }) => layout(theme.name, `
+export const themePage = (theme, group, { colors, fonts, icons, logos, typography }) => layout(theme.name, `
   <p class="muted">${esc(group.name)} · ${theme.id}</p>
   <h1>${esc(theme.name)}</h1>
   <p>${esc(theme.description)}</p>
-  <p><a href="/api/teman/${theme.id}">JSON format</a></p>
-  ${preview(theme, colors, fonts)}
+  <p><a href="/api/teman/${theme.id}">JSON format</a> · <a href="/api/teman/${theme.id}/css">CSS</a></p>
+  ${preview(theme, colors, fonts, typography)}
   ${readability(colors, theme.scaleMode)}
   <section><h2>Färger</h2>${swatches(colors, theme.scaleMode)}</section>
   <section><h2>Fonter</h2>${fontList(fonts)}</section>
+  <section><h2>Logotyper och favicon</h2>${logoList(logos)}</section>
   <section><h2>Ikonlänkar</h2>${iconList(icons)}</section>
   ${theme.usageRule ? `<section><h2>Användningsregel</h2><p class="rule">${esc(theme.usageRule)}</p></section>` : ''}`);
 
@@ -185,15 +239,21 @@ export const adminPage = (groups) => layout('Admin', `<h1>Admin</h1>
     ${g.themes.length ? '' : confirmDelete(`/admin/grupper/${g.id}/ta-bort`, 'Ta bort gruppen')}
   </section>`).join('')}`, true);
 
-export const editThemePage = (theme, group, { colors, fonts, icons }, suggestion) => layout(theme.name, `
+export const editThemePage = (theme, group, { colors, fonts, icons, logos, typography }, suggestion) => layout(theme.name, `
   <p class="muted"><a href="/admin">Admin</a> · ${esc(group.name)} · ${theme.id}</p>
   <h1>${esc(theme.name)}</h1>
   <p><a href="/tema/${theme.id}">Förhandsvisa och kontrollera läsbarhet</a></p>
   <form class="row" method="post" action="/admin/tema/${theme.id}">${themeFields(theme)}<button>Spara</button></form>
   ${colorForms(theme, colors, suggestion)}
   ${fontForms(theme, fonts)}
+  ${typographyForm(theme, colors, fonts, typography)}
+  ${logoForms(theme, logos)}
   ${iconForms(theme, icons)}
   ${ruleForm(theme)}
+  <section><h2>Duplicera temat</h2>
+    <form class="row" method="post" action="/admin/tema/${theme.id}/duplicera">
+      <label class="grow">Namn på kopian<input name="name" required value="${esc(`${theme.name} (kopia)`)}"></label>
+      <button class="quiet">Duplicera</button></form></section>
   <section>${confirmDelete(`/admin/tema/${theme.id}/ta-bort`, 'Ta bort temat')}</section>
   <script src="/admin.js" defer></script>`, true);
 
@@ -229,7 +289,7 @@ export const importPage = (groups, { text = '', target = '', error = '' } = {}) 
 export const confirmReplacePage = (theme, data, { text, target }) => layout('Ersätt tema', `
   <h1>Ersätta ${esc(theme.name)} (${theme.id})?</h1>
   <p>Allt innehåll i temat byts mot <strong>${esc(data.name)}</strong>: ${data.colors.length} färger,
-  ${data.fonts.length} fonter och ${data.icons.length} ikonlänkar. Det går inte att ångra.</p>
+  ${data.fonts.length} fonter, ${data.logos.length} logotyper och ${data.icons.length} ikonlänkar. Det går inte att ångra.</p>
   <form method="post" action="/admin/importera">
     <input type="hidden" name="text" value="${esc(text)}"><input type="hidden" name="target" value="${esc(target)}">
     <input type="hidden" name="confirm" value="yes">

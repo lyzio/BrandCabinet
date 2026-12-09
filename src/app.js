@@ -7,6 +7,8 @@ import { createFontSearch } from './fontsearch.js';
 import { FONT_ROLES } from './fonts.js';
 import { parseTheme } from './importer.js';
 import { readabilityOf } from './readability.js';
+import { themeCss } from './css.js';
+import { resolveTypography } from './typography.js';
 import * as views from './views.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
@@ -47,7 +49,7 @@ export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch =
 
   // Open, read-only JSON for Claude and other readers.
   const asJson = (theme) => {
-    const { colors, fonts, icons } = contentOf(theme.id);
+    const { colors, fonts, icons, logos, typography } = contentOf(theme.id);
     return {
       id: theme.id,
       name: theme.name,
@@ -59,6 +61,8 @@ export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch =
         role, label, hex, readability: readabilityOf({ role, hex }, colors), scale: scale(hex, theme.scaleMode),
       })),
       fonts: fonts.map(({ role, label, name, url }) => ({ role, label, name, url })),
+      logos: logos.map(({ kind, name, url, usageRule }) => ({ kind, name, url, usageRule })),
+      typography: resolveTypography(typography, colors),
       icons: icons.map(({ name, url }) => ({ name, url })),
     };
   };
@@ -68,6 +72,12 @@ export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch =
     const theme = store.getTheme(req.params.id);
     if (!theme) return res.status(404).json({ error: 'Theme not found' });
     res.json(asJson(theme));
+  });
+
+  app.get('/api/teman/:id/css', (req, res) => {
+    const theme = store.getTheme(req.params.id);
+    if (!theme) return res.status(404).json({ error: 'Theme not found' });
+    res.type('text/css').send(themeCss(theme, contentOf(theme.id)));
   });
 
   // Everything that changes data lives under /admin, which Caddy puts behind Authelia.
@@ -212,11 +222,33 @@ export function createApp(db, { adminPassword = '', adminAuth = '', fontSearch =
     store.deleteIcon(theme.id, Number(req.params.iconId));
     back(res, theme);
   }));
+  admin.post('/tema/:id/duplicera', withTheme((req, res, theme) => {
+    res.redirect(303, `/admin/tema/${store.duplicateTheme(theme.id, req.body.name)}`);
+  }));
+  admin.post('/tema/:id/typografi', withTheme((req, res, theme) => {
+    store.saveTypography(theme.id, req.body);
+    back(res, theme);
+  }));
+  admin.post('/tema/:id/logotyper', withTheme((req, res, theme) => {
+    store.addLogo(theme.id, req.body);
+    back(res, theme);
+  }));
+  admin.post('/tema/:id/logotyper/:logoId', withTheme((req, res, theme) => {
+    store.updateLogo(theme.id, Number(req.params.logoId), req.body);
+    back(res, theme);
+  }));
+  admin.post('/tema/:id/logotyper/:logoId/ta-bort', withTheme((req, res, theme) => {
+    store.deleteLogo(theme.id, Number(req.params.logoId));
+    back(res, theme);
+  }));
   app.use('/admin', admin);
 
   // Everything one theme page shows besides the theme itself.
   function contentOf(id) {
-    return { colors: store.colorsOf(id), fonts: store.fontsOf(id), icons: store.iconsOf(id) };
+    return {
+      colors: store.colorsOf(id), fonts: store.fontsOf(id), icons: store.iconsOf(id),
+      logos: store.logosOf(id), typography: store.typographyOf(id),
+    };
   }
 
   app.use((req, res) => notFound(res));

@@ -83,3 +83,16 @@ button.code small { color: var(--muted); font-size: 10px; display: inline-block;
 .hit .specimen { font-size: 24px; margin: 8px 0 0; }
 .mock h4 { font-size: 19px; margin: 20px 0 6px; }
 .mock p { margin: 0 0 12px; }
+
+.preview-toggle summary { font-size: 20px; font-weight: 600; color: var(--ink); }
+.preview-toggle .mock { margin-top: 12px; }
+.preview h1, .preview h2, .preview h3, .preview h4, .preview h5, .preview h6 { margin: 16px 0 8px; letter-spacing: normal; }
+.preview h1 { margin-top: 0; }
+.preview .mockbutton { font: inherit; padding: 9px 16px; cursor: pointer; }
+.preview .owncolor { display: block; margin-top: 12px; }
+.level { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.level summary { color: var(--ink); }
+input.number { width: 110px; }
+.block { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.full { flex-basis: 100%; }
+.fontlist .logorule { grid-column: 1 / -1; margin: 0; }

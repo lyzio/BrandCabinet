@@ -21,6 +21,13 @@ Ett tema skrivs som JSON, på samma sätt som `/api/teman/T-0001`. Läs in det u
     { "role": "heading", "name": "Inter", "url": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.woff2" },
     { "role": "body", "name": "Inter", "url": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2" }
   ],
+  "logos": [
+    { "kind": "logo", "name": "Logotyp", "url": "https://example.com/logo.svg", "usageRule": "Bara på ljus bakgrund" }
+  ],
+  "typography": [
+    { "level": "h1", "weight": 700, "size": 40, "lineHeight": 1.2, "uppercase": true },
+    { "level": "body", "weight": 400, "size": 16, "lineHeight": 1.6, "color": "text", "hover": "primaryAccent" }
+  ],
   "icons": [
     { "name": "Lucide", "url": "https://lucide.dev" }
   ]
