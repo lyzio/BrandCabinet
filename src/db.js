@@ -39,6 +39,28 @@ const schema = `
     url      TEXT NOT NULL DEFAULT '',
     UNIQUE (theme_id, role)
   );
+  CREATE TABLE IF NOT EXISTS typography (
+    theme_id    INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+    level       TEXT NOT NULL,
+    font        TEXT NOT NULL DEFAULT '',  -- '' = the default for the level
+    weight      INTEGER NOT NULL,
+    size        REAL NOT NULL,
+    line_height REAL NOT NULL,
+    italic      INTEGER NOT NULL,
+    uppercase   INTEGER NOT NULL,
+    indent      REAL NOT NULL,
+    color       TEXT NOT NULL DEFAULT '',
+    hover       TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (theme_id, level)
+  );
+  CREATE TABLE IF NOT EXISTS logos (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id   INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    url        TEXT NOT NULL,
+    usage_rule TEXT NOT NULL DEFAULT ''
+  );
 `;
 
 export function openDb(dataDir) {

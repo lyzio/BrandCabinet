@@ -36,7 +36,14 @@ test('import creates, round-trips, and replaces only after confirmation', async 
     const created = await post('/admin/importera', { text: EXAMPLE, target: 'group:1' });
     assert.equal(created.headers.get('location'), '/admin/tema/T-0001');
     const exported = await read();
-    assert.deepEqual(parseTheme(JSON.stringify(exported)), parseTheme(EXAMPLE));
+    // The export spells out all seven levels; everything else comes back as it went in.
+    const again = parseTheme(JSON.stringify(exported));
+    const example = parseTheme(EXAMPLE);
+    assert.deepEqual({ ...again, typography: [] }, { ...example, typography: [] });
+    assert.equal(again.typography.length, 7);
+    for (const level of example.typography) {
+      assert.deepEqual(again.typography.find((l) => l.level === level.level), level);
+    }
 
     const text = JSON.stringify({ name: 'Nytt', colors: [{ role: 'primary', hex: '#000000' }] });
     const asked = await post('/admin/importera', { text, target: 'theme:T-0001' });

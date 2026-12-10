@@ -1,6 +1,7 @@
 // Reads a theme written as text. The format is the same as the JSON at /api/teman/:id.
 import { InputError, normalizeHex, ROLES, SCALE_MODES } from './color.js';
-import { FONT_ROLES, normalizeUrl } from './fonts.js';
+import { FONT_ROLES, LOGO_KINDS, normalizeUrl } from './fonts.js';
+import { parseLevel } from './typography.js';
 
 const MAX_ITEMS = 50;
 
@@ -35,6 +36,15 @@ function roleAndLabel(item, roles, field, used) {
   return { role, label: roles[role] };
 }
 
+function levels(items) {
+  const used = new Set();
+  return items.map((item) => {
+    if (used.has(item.level)) throw new InputError(`Nivån "${item.level}" finns två gånger i "typography"`);
+    used.add(item.level);
+    return parseLevel(item.level, item);
+  });
+}
+
 export function parseTheme(source) {
   // Language models often wrap the answer in a code block.
   const body = String(source ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -66,6 +76,19 @@ export function parseTheme(source) {
       name: text(f.name, 'fonts.name', { required: true }),
       url: normalizeUrl(f.url),
     })),
+    logos: list(data.logos, 'logos').map((l) => {
+      const url = normalizeUrl(l.url);
+      if (!url) throw new InputError('Fältet "logos.url" saknas');
+      const kind = l.kind ?? 'logo';
+      if (!Object.hasOwn(LOGO_KINDS, kind)) throw new InputError('Fältet "logos.kind" ska vara logo eller favicon');
+      return {
+        kind,
+        name: text(l.name, 'logos.name', { required: true }),
+        url,
+        usageRule: text(l.usageRule, 'logos.usageRule', { max: 2000 }),
+      };
+    }),
+    typography: levels(list(data.typography, 'typography')),
     icons: list(data.icons, 'icons').map((i) => {
       const url = normalizeUrl(i.url);
       if (!url) throw new InputError('Fältet "icons.url" saknas');
